@@ -1,0 +1,1 @@
+Open My-Research-Hub-v3.1.html for Maps + AI GPS. Original v3 remains included. Internet required. For GPS if file access fails, run python3 -m http.server 8000 in extracted folder and open http://localhost:8000/My-Research-Hub-v3.1.html. AI uses existing General Chat settings. Map and route services have public usage limits. No live traffic or turn-by-turn navigation.

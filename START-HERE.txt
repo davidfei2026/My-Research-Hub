@@ -1,0 +1,1 @@
+Extract the entire ZIP. Open My-Research-Hub-v3.html. Choose OmniSearch 3.6, click Load database, then select BOTH knowledge-data.json and number-reference.json from OmniSearch-3.6-Manual-Latest/data. Keep all folders intact. The Open in new tab button is an alternative if the browser blocks features inside the frame.
