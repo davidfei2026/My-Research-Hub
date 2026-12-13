@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scientific Calculator with History</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #1e1e2e; color: #cdd6f4; margin: 0; }
+    .container { display: flex; gap: 16px; background: #181825; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    .calculator { width: 280px; }
+    #display { width: 100%; height: 56px; margin-bottom: 14px; font-size: 1.6em; text-align: right; padding: 0 12px; box-sizing: border-box; background: #11111b; color: #cdd6f4; border: 1px solid #313244; border-radius: 8px; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    button { height: 46px; font-size: 1.1em; border: none; background: #313244; color: #cdd6f4; border-radius: 8px; cursor: pointer; transition: background 0.15s; }
+    button:hover { background: #45475a; }
+    button:active { background: #585b70; }
+    .sci { background: #262637; color: #89b4fa; font-size: 0.95em; }
+    .operator { background: #3b3d54; color: #fab387; font-weight: bold; }
+    .clear { background: #f38ba8; color: #11111b; font-weight: bold; }
+    .equal { background: #a6e3a1; color: #11111b; font-weight: bold; }
+    
+    .history-panel { width: 210px; border-left: 1px solid #313244; padding-left: 16px; display: flex; flex-direction: column; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.9em; color: #a6adc8; }
+    .clear-hist { height: auto; padding: 4px 8px; font-size: 0.8em; background: #313244; color: #f38ba8; }
+    #history-list { flex: 1; overflow-y: auto; max-height: 360px; display: flex; flex-direction: column; gap: 8px; }
+    .history-item { background: #11111b; padding: 8px 10px; border-radius: 6px; cursor: pointer; text-align: right; border: 1px solid transparent; }
+    .history-item:hover { border-color: #45475a; }
+    .hist-expr { font-size: 0.8em; color: #a6adc8; }
+    .hist-res { font-size: 1.1em; color: #a6e3a1; font-weight: bold; }
+    @media (max-width: 560px) { .container { flex-direction: column; } .history-panel { width: auto; border-left: none; border-top: 1px solid #313244; padding-left: 0; padding-top: 14px; } }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="calculator">
+      <input type="text" id="display" readonly>
+      <div class="keys">
+        <button class="sci" onclick="append('(')">(</button>
+        <button class="sci" onclick="append(')')">)</button>
+        <button class="sci" onclick="append('^')">xʸ</button>
+        <button class="sci" onclick="append('√(')">√</button>
+
+        <button class="sci" onclick="append('sin(')">sin</button>
+        <button class="sci" onclick="append('cos(')">cos</button>
+        <button class="sci" onclick="append('tan(')">tan</button>
+        <button class="sci" onclick="append('π')">π</button>
+
+        <button class="clear" onclick="clearDisplay()">C</button>
+        <button onclick="deleteLast()">⌫</button>
+        <button class="operator" onclick="append('%')">%</button>
+        <button class="operator" onclick="append('/')">/</button>
+
+        <button onclick="append('7')">7</button>
+        <button onclick="append('8')">8</button>
+        <button onclick="append('9')">9</button>
+        <button class="operator" onclick="append('*')">*</button>
+
+        <button onclick="append('4')">4</button>
+        <button onclick="append('5')">5</button>
+        <button onclick="append('6')">6</button>
+        <button class="operator" onclick="append('-')">-</button>
+
+        <button onclick="append('1')">1</button>
+        <button onclick="append('2')">2</button>
+        <button onclick="append('3')">3</button>
+        <button class="operator" onclick="append('+')">+</button>
+
+        <button onclick="append('00')">00</button>
+        <button onclick="append('0')">0</button>
+        <button onclick="append('.')">.</button>
+        <button class="equal" onclick="calculate()">=</button>
+      </div>
+    </div>
+
+    <div class="history-panel">
+      <div class="history-header">
+        <span>History</span>
+        <button class="clear-hist" onclick="clearHistory()">Clear</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const display = document.getElementById('display');
+    const historyList = document.getElementById('history-list');
+
+    function append(val) {
+      if (display.value === 'Error') display.value = '';
+      display.value += val;
+    }
+
+    function clearDisplay() {
+      display.value = '';
+    }
+
+    function deleteLast() {
+      display.value = display.value.slice(0, -1);
+    }
+
+    function calculate() {
+      const rawExpr = display.value;
+      if (!rawExpr) return;
+
+      try {
+        let parsed = rawExpr
+          .replace(/π/g, 'Math.PI')
+          .replace(/√\(/g, 'Math.sqrt(')
+          .replace(/sin\(/g, 'Math.sin(')
+          .replace(/cos\(/g, 'Math.cos(')
+          .replace(/tan\(/g, 'Math.tan(')
+          .replace(/\^/g, '**')
+          .replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+
+        const result = Number(Function('"use strict";return (' + parsed + ')')().toFixed(8));
+        if (isNaN(result) || !isFinite(result)) throw new Error();
+
+        addHistory(rawExpr, result);
+        display.value = result;
+      } catch {
+        display.value = 'Error';
+      }
+    }
+
+    function addHistory(expr, res) {
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = `<div class="hist-expr">${expr}</div><div class="hist-res">= ${res}</div>`;
+      item.onclick = () => { display.value += res; };
+      historyList.prepend(item);
+    }
+
+    function clearHistory() {
+      historyList.innerHTML = '';
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (/[0-9+\-*/().%^]/.test(e.key)) append(e.key);
+      else if (e.key === 'Enter') { e.preventDefault(); calculate(); }
+      else if (e.key === 'Backspace') deleteLast();
+      else if (e.key === 'Escape') clearDisplay();
+    });
+  </script>
+
+<style>#omniAppFull{position:fixed;bottom:12px;right:12px;z-index:9999;padding:9px 13px;border:1px solid #64748b;border-radius:9px;background:#1e293b;color:white;font:600 13px system-ui;cursor:pointer}</style><button id="omniAppFull" type="button">⛶ Full screen</button><script>(()=>{const b=document.getElementById('omniAppFull');b.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{b.textContent='Use browser full screen (View menu)'}};document.addEventListener('fullscreenchange',()=>b.textContent=document.fullscreenElement?'⛶ Exit full screen':'⛶ Full screen')})();</script></body>
+</html>

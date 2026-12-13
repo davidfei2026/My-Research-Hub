@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timer, Alarm & US Clock</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f172a; color: #f8fafc;
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; padding: 1rem;
+    }
+    .top-bar {
+      position: fixed; top: 1.25rem; right: 1.25rem;
+      background-color: #1e293b; border: 1px solid #334155; border-radius: 12px;
+      padding: 0.5rem 0.75rem; display: flex; align-items: center; flex-wrap: wrap;
+      gap: 0.6rem; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); z-index: 100;
+    }
+    .bar-group { display: flex; align-items: center; gap: 0.4rem; }
+    .divider { width: 1px; height: 20px; background-color: #334155; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background-color: #64748b; transition: 0.3s; }
+    .status-dot.active { background-color: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .top-bar label { font-size: 0.8rem; color: #94a3b8; font-weight: 500; }
+    .preset-btn, .mode-btn, .test-btn, .import-btn {
+      background-color: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      padding: 0.35rem 0.6rem; font-size: 0.8rem; font-weight: 600;
+      border-radius: 6px; cursor: pointer; transition: 0.2s;
+    }
+    .preset-btn:hover, .mode-btn:hover, .test-btn:hover, .import-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+    .mode-btn.active-mode { background-color: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .test-btn.playing { border-color: #f43f5e; color: #f43f5e; }
+    select {
+      background-color: #0f172a; color: #f8fafc; border: 1px solid #334155;
+      padding: 0.3rem 0.5rem; font-size: 0.8rem; border-radius: 6px; outline: none; cursor: pointer;
+      max-width: 150px;
+    }
+    select:focus { border-color: #38bdf8; }
+    .container {
+      background-color: #1e293b; padding: 2.5rem; border-radius: 16px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); text-align: center;
+      width: 100%; max-width: 440px; border: 1px solid #334155;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; color: #94a3b8; margin-bottom: 1.25rem; }
+    #time-display {
+      font-size: 4.5rem; font-weight: 700; font-variant-numeric: tabular-nums;
+      color: #38bdf8; margin: 1rem 0 1.75rem 0; letter-spacing: 2px;
+    }
+    #time-display.clock-mode { font-size: 2.9rem; letter-spacing: 1px; margin-bottom: 0.5rem; }
+    #time-display.alarm-mode { font-size: 3.1rem; letter-spacing: 1px; margin-bottom: 0.5rem; }
+    #time-display.finished { color: #f43f5e; font-size: 3.1rem; }
+    #sub-display { color: #94a3b8; font-size: 0.95rem; margin-bottom: 1.5rem; display: none; }
+    #sub-display.alarm-active { color: #22c55e; font-weight: 600; }
+    #sub-display.alarm-ringing { color: #f43f5e; font-weight: 700; }
+    .input-section { display: flex; flex-direction: column; gap: 1rem; }
+    .input-section label { font-size: 0.9rem; color: #cbd5e1; text-align: left; }
+    input[type="number"], input[type="time"], input[type="text"] {
+      width: 100%; padding: 0.75rem 1rem; font-size: 1.1rem; border-radius: 8px;
+      border: 1px solid #475569; background-color: #0f172a; color: #f8fafc; outline: none;
+      color-scheme: dark;
+    }
+    input[type="number"]:focus, input[type="time"]:focus, input[type="text"]:focus { border-color: #38bdf8; }
+    .button-group { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+    .main-btn { flex: 1; padding: 0.75rem; font-size: 1rem; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .primary-btn { background-color: #38bdf8; color: #0f172a; }
+    .primary-btn:hover { background-color: #7dd3fc; }
+    .secondary-btn { background-color: #334155; color: #f8fafc; }
+    .secondary-btn:hover { background-color: #475569; }
+    .danger-btn { background-color: #f43f5e; color: #ffffff; }
+    .danger-btn:hover { background-color: #fb7185; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="bar-group">
+      <button type="button" id="mode-timer-btn" class="mode-btn active-mode">Timer</button>
+      <button type="button" id="mode-alarm-btn" class="mode-btn">Alarm</button>
+      <button type="button" id="mode-clock-btn" class="mode-btn">US Time</button>
+    </div>
+    <div class="divider"></div>
+    <div class="bar-group">
+      <label for="sound-select">Sound:</label>
+      <select id="sound-select">
+        <option value="chime">Gentle Chime</option>
+        <option value="beep">Digital Beep</option>
+        <option value="bell">Zen Bell</option>
+        <option value="none">Mute</option>
+      </select>
+      <button type="button" id="import-sound-btn" class="import-btn" title="Import an audio file from your computer">+ Import</button>
+      <input type="file" id="audio-file-input" accept="audio/*" class="hidden" />
+      <button type="button" id="test-sound" class="test-btn" title="Preview / Stop Sound">▶</button>
+    </div>
+    <div id="preset-divider" class="divider"></div>
+    <div id="preset-group" class="bar-group">
+      <div id="status-dot" class="status-dot" title="Active Status"></div>
+      <button type="button" class="preset-btn" data-mins="1">1m</button>
+      <button type="button" class="preset-btn" data-mins="5">5m</button>
+      <button type="button" class="preset-btn" data-mins="10">10m</button>
+      <button type="button" class="preset-btn" data-mins="25">25m</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <h1 id="card-title">Countdown Timer</h1>
+    <div id="countdown">
+      <p id="time-display">00:00</p>
+      <p id="sub-display"></p>
+    </div>
+
+    <!-- Timer Controls -->
+    <div id="timer-controls" class="input-section">
+      <label for="minutes">Set time in minutes:</label>
+      <input type="number" id="minutes" placeholder="e.g. 5" min="0.01" step="any" />
+      <div class="button-group">
+        <button type="button" id="start" class="main-btn primary-btn">Start</button>
+        <button type="button" id="reset" class="main-btn secondary-btn">Reset</button>
+      </div>
+    </div>
+
+    <!-- Alarm Controls -->
+    <div id="alarm-controls" class="input-section hidden">
+      <label for="alarm-time">Set alarm time:</label>
+      <input type="time" id="alarm-time" />
+      <label for="alarm-label">Label (optional):</label>
+      <input type="text" id="alarm-label" placeholder="e.g. Wake up, Meeting" />
+      <div class="button-group">
+        <button type="button" id="set-alarm-btn" class="main-btn primary-btn">Set Alarm</button>
+        <button type="button" id="clear-alarm-btn" class="main-btn secondary-btn">Clear / Stop</button>
+      </div>
+    </div>
+
+    <!-- US Clock Controls -->
+    <div id="clock-controls" class="input-section hidden">
+      <label for="timezone-select">US Time Zone:</label>
+      <select id="timezone-select" style="padding: 0.75rem; font-size: 1rem; max-width: 100%;">
+        <option value="America/Chicago" selected>Central Time (CT)</option>
+        <option value="America/New_York">Eastern Time (ET)</option>
+        <option value="America/Denver">Mountain Time (MT)</option>
+        <option value="America/Los_Angeles">Pacific Time (PT)</option>
+      </select>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      let timerInterval = null, backgroundInterval = null, totalSeconds = 0, currentMode = 'timer', audioCtx = null;
+      let customTracks = {};
+      let activeAudio = null;
+
+      // Alarm state
+      let alarmTarget = null; // { hours: number, minutes: number, label: string }
+      let alarmRinging = false;
+      let lastTriggeredMinute = null;
+
+      const cardTitle = document.getElementById('card-title');
+      const timeDisplay = document.getElementById('time-display');
+      const subDisplay = document.getElementById('sub-display');
+      const minutesInput = document.getElementById('minutes');
+      const startButton = document.getElementById('start');
+      const resetButton = document.getElementById('reset');
+      const statusDot = document.getElementById('status-dot');
+      const presetButtons = document.querySelectorAll('.preset-btn');
+
+      const modeTimerBtn = document.getElementById('mode-timer-btn');
+      const modeAlarmBtn = document.getElementById('mode-alarm-btn');
+      const modeClockBtn = document.getElementById('mode-clock-btn');
+
+      const timerControls = document.getElementById('timer-controls');
+      const alarmControls = document.getElementById('alarm-controls');
+      const clockControls = document.getElementById('clock-controls');
+
+      const presetGroup = document.getElementById('preset-group');
+      const presetDivider = document.getElementById('preset-divider');
+      const timezoneSelect = document.getElementById('timezone-select');
+      const soundSelect = document.getElementById('sound-select');
+      const testSoundBtn = document.getElementById('test-sound');
+      const importSoundBtn = document.getElementById('import-sound-btn');
+      const audioFileInput = document.getElementById('audio-file-input');
+
+      const alarmTimeInput = document.getElementById('alarm-time');
+      const alarmLabelInput = document.getElementById('alarm-label');
+      const setAlarmBtn = document.getElementById('set-alarm-btn');
+      const clearAlarmBtn = document.getElementById('clear-alarm-btn');
+
+      function updateStatusDot() {
+        if (timerInterval !== null || alarmTarget !== null) {
+          statusDot.classList.add('active');
+        } else {
+          statusDot.classList.remove('active');
+        }
+      }
+
+      function unlockAudio() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function stopCurrentAudio() {
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+          activeAudio = null;
+        }
+        testSoundBtn.textContent = '▶';
+        testSoundBtn.classList.remove('playing');
+      }
+
+      function playSelectedSound(loopCustom = false) {
+        stopCurrentAudio();
+        const choice = soundSelect.value;
+        if (choice === 'none') return;
+
+        if (customTracks[choice]) {
+          activeAudio = new Audio(customTracks[choice]);
+          activeAudio.loop = loopCustom;
+          testSoundBtn.textContent = '■';
+          testSoundBtn.classList.add('playing');
+          activeAudio.onended = () => {
+            if (!activeAudio || !activeAudio.loop) {
+              testSoundBtn.textContent = '▶';
+              testSoundBtn.classList.remove('playing');
+              activeAudio = null;
+            }
+          };
+          activeAudio.play().catch(err => console.error('Audio playback failed:', err));
+          return;
+        }
+
+        unlockAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        if (choice === 'beep') {
+          [0, 0.25, 0.5].forEach(offset => {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(880, now + offset);
+            gain.gain.setValueAtTime(0.12, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.15);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + offset); osc.stop(now + offset + 0.15);
+          });
+        } else if (choice === 'chime') {
+          [523.25, 659.25].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + i * 0.2);
+            gain.gain.setValueAtTime(0.25, now + i * 0.2);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.2 + 0.8);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now + i * 0.2); osc.stop(now + i * 0.2 + 0.8);
+          });
+        } else if (choice === 'bell') {
+          const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(432, now);
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+          osc.connect(gain); gain.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 1.8);
+        }
+      }
+
+      importSoundBtn.addEventListener('click', () => {
+        audioFileInput.click();
+      });
+
+      audioFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const id = 'custom_' + Date.now();
+        customTracks[id] = URL.createObjectURL(file);
+
+        const option = document.createElement('option');
+        option.value = id;
+        const cleanName = file.name.replace(/\.[^/.]+$/, '');
+        option.textContent = cleanName.length > 20 ? cleanName.slice(0, 18) + '...' : cleanName;
+        soundSelect.appendChild(option);
+        soundSelect.value = id;
+
+        audioFileInput.value = '';
+        playSelectedSound(false);
+      });
+
+      testSoundBtn.addEventListener('click', () => {
+        if (activeAudio) {
+          stopCurrentAudio();
+        } else {
+          playSelectedSound(false);
+        }
+      });
+
+      soundSelect.addEventListener('change', stopCurrentAudio);
+
+      function formatTime(secs) {
+        const mins = Math.floor(secs / 60), remainderSecs = secs % 60;
+        return `${String(mins).padStart(2, '0')}:${String(remainderSecs).padStart(2, '0')}`;
+      }
+
+      function format12Hour(hours24, mins) {
+        const ampm = hours24 >= 12 ? 'PM' : 'AM';
+        const h12 = hours24 % 12 || 12;
+        return `${h12}:${String(mins).padStart(2, '0')} ${ampm}`;
+      }
+
+      function startTimer(minutes) {
+        unlockAudio();
+        stopCurrentAudio();
+        if (timerInterval) clearInterval(timerInterval);
+        if (isNaN(minutes) || minutes <= 0) return;
+        timeDisplay.classList.remove('finished');
+        totalSeconds = Math.round(minutes * 60);
+        timeDisplay.textContent = formatTime(totalSeconds);
+
+        timerInterval = setInterval(() => {
+          totalSeconds--;
+          if (currentMode === 'timer') timeDisplay.textContent = formatTime(totalSeconds);
+          if (totalSeconds <= 0) {
+            clearInterval(timerInterval); timerInterval = null;
+            updateStatusDot();
+            playSelectedSound(false);
+            if (currentMode === 'timer') {
+              timeDisplay.textContent = "Time's up!";
+              timeDisplay.classList.add('finished');
+            }
+          }
+        }, 1000);
+        updateStatusDot();
+      }
+
+      startButton.addEventListener('click', () => startTimer(parseFloat(minutesInput.value)));
+      minutesInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') startTimer(parseFloat(minutesInput.value)); });
+      presetButtons.forEach(btn => btn.addEventListener('click', () => {
+        const mins = parseFloat(btn.getAttribute('data-mins'));
+        minutesInput.value = mins; startTimer(mins);
+      }));
+
+      resetButton.addEventListener('click', () => {
+        stopCurrentAudio();
+        clearInterval(timerInterval); timerInterval = null; totalSeconds = 0;
+        minutesInput.value = ''; timeDisplay.textContent = '00:00';
+        timeDisplay.classList.remove('finished');
+        updateStatusDot();
+      });
+
+      // Alarm Logic
+      function updateAlarmStatusDisplay() {
+        if (currentMode !== 'alarm') return;
+        subDisplay.style.display = 'block';
+        subDisplay.classList.remove('alarm-active', 'alarm-ringing');
+
+        if (alarmRinging) {
+          const labelText = alarmTarget && alarmTarget.label ? ` (${alarmTarget.label})` : '';
+          subDisplay.textContent = `ALARM RINGING!${labelText}`;
+          subDisplay.classList.add('alarm-ringing');
+          timeDisplay.classList.add('finished');
+        } else if (alarmTarget) {
+          const labelText = alarmTarget.label ? ` — ${alarmTarget.label}` : '';
+          subDisplay.textContent = `Alarm set for ${format12Hour(alarmTarget.hours, alarmTarget.minutes)}${labelText}`;
+          subDisplay.classList.add('alarm-active');
+          timeDisplay.classList.remove('finished');
+        } else {
+          subDisplay.textContent = 'No alarm set';
+          timeDisplay.classList.remove('finished');
+        }
+      }
+
+      setAlarmBtn.addEventListener('click', () => {
+        unlockAudio();
+        stopCurrentAudio();
+        const val = alarmTimeInput.value;
+        if (!val) return;
+        const [h, m] = val.split(':').map(Number);
+        alarmTarget = {
+          hours: h,
+          minutes: m,
+          label: alarmLabelInput.value.trim()
+        };
+        alarmRinging = false;
+        lastTriggeredMinute = null;
+        updateStatusDot();
+        updateAlarmStatusDisplay();
+      });
+
+      clearAlarmBtn.addEventListener('click', () => {
+        stopCurrentAudio();
+        alarmTarget = null;
+        alarmRinging = false;
+        lastTriggeredMinute = null;
+        updateStatusDot();
+        updateAlarmStatusDisplay();
+      });
+
+      function tickBackground() {
+        const now = new Date();
+
+        // Update display if in Alarm or Clock mode
+        if (currentMode === 'alarm') {
+          timeDisplay.textContent = now.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+          updateAlarmStatusDisplay();
+        } else if (currentMode === 'clock') {
+          const tz = timezoneSelect.value;
+          timeDisplay.textContent = now.toLocaleTimeString('en-US', {
+            timeZone: tz,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+          subDisplay.textContent = now.toLocaleDateString('en-US', {
+            timeZone: tz,
+            weekday: 'long',
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric'
+          });
+        }
+
+        // Check alarm trigger regardless of active tab
+        if (alarmTarget && !alarmRinging) {
+          const curH = now.getHours();
+          const curM = now.getMinutes();
+          const curS = now.getSeconds();
+          const minuteKey = `${now.toDateString()}-${curH}:${curM}`;
+
+          if (curH === alarmTarget.hours && curM === alarmTarget.minutes && curS === 0 && lastTriggeredMinute !== minuteKey) {
+            lastTriggeredMinute = minuteKey;
+            alarmRinging = true;
+            playSelectedSound(true);
+            switchMode('alarm');
+          }
+        }
+      }
+
+      timezoneSelect.addEventListener('change', tickBackground);
+
+      function switchMode(mode) {
+        currentMode = mode;
+
+        modeTimerBtn.classList.toggle('active-mode', mode === 'timer');
+        modeAlarmBtn.classList.toggle('active-mode', mode === 'alarm');
+        modeClockBtn.classList.toggle('active-mode', mode === 'clock');
+
+        timerControls.classList.toggle('hidden', mode !== 'timer');
+        alarmControls.classList.toggle('hidden', mode !== 'alarm');
+        clockControls.classList.toggle('hidden', mode !== 'clock');
+
+        presetGroup.classList.toggle('hidden', mode !== 'timer');
+        presetDivider.classList.toggle('hidden', mode !== 'timer');
+
+        timeDisplay.classList.remove('clock-mode', 'alarm-mode', 'finished');
+        subDisplay.classList.remove('alarm-active', 'alarm-ringing');
+
+        if (mode === 'timer') {
+          cardTitle.textContent = 'Countdown Timer';
+          subDisplay.style.display = 'none';
+          if (totalSeconds === 0 && timerInterval === null && minutesInput.value === '') {
+            timeDisplay.textContent = '00:00';
+          } else {
+            timeDisplay.textContent = formatTime(totalSeconds);
+          }
+        } else if (mode === 'alarm') {
+          cardTitle.textContent = 'Alarm Clock';
+          timeDisplay.classList.add('alarm-mode');
+          subDisplay.style.display = 'block';
+          tickBackground();
+        } else if (mode === 'clock') {
+          cardTitle.textContent = 'Current US Time';
+          timeDisplay.classList.add('clock-mode');
+          subDisplay.style.display = 'block';
+          tickBackground();
+        }
+      }
+
+      modeTimerBtn.addEventListener('click', () => switchMode('timer'));
+      modeAlarmBtn.addEventListener('click', () => switchMode('alarm'));
+      modeClockBtn.addEventListener('click', () => switchMode('clock'));
+
+      // Start continuous 1-second background loop for clock & alarm checking
+      backgroundInterval = setInterval(tickBackground, 1000);
+    });
+  </script>
+
+<style>#omniAppFull{position:fixed;bottom:12px;right:12px;z-index:9999;padding:9px 13px;border:1px solid #64748b;border-radius:9px;background:#1e293b;color:white;font:600 13px system-ui;cursor:pointer}</style><button id="omniAppFull" type="button">⛶ Full screen</button><script>(()=>{const b=document.getElementById('omniAppFull');b.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{b.textContent='Use browser full screen (View menu)'}};document.addEventListener('fullscreenchange',()=>b.textContent=document.fullscreenElement?'⛶ Exit full screen':'⛶ Full screen')})();</script></body>
+</html>
