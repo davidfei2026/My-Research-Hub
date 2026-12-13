@@ -1,0 +1,49 @@
+{
+  "version": "3.3",
+  "counts": {
+    "encyclopedia": 1001379,
+    "materialized_topics": 54327,
+    "computed_number_records": 947052,
+    "dictionary": 194584,
+    "words_with_definitions": 1544,
+    "words_with_examples": 188,
+    "unicode_topics": 32948,
+    "language_records": 7910,
+    "language_related_new": 1379
+  },
+  "sources": [
+    "Original OmniSearch database",
+    "ISO 639-3 and ISO 3166-1 via pycountry",
+    "Computed integer reference",
+    "CMU Pronouncing Dictionary",
+    "TextBlob English lexicon and spelling corpus",
+    "RDKit periodic table",
+    "PST-geo city coordinates",
+    "ISO 3166-2 via pycountry",
+    "Biopython restriction dictionary",
+    "nucleardata massdata.csv",
+    "Original educational summaries",
+    "Python Unicode 15.1.0",
+    "Hunspell en_US",
+    "TextBlob sentiment lexicon (WordNet glosses)",
+    "ISO 639-5 and ISO 15924 via pycountry 24.6.1",
+    "Unicode CLDR locales via Babel 2.18.0",
+    "Unicode CLDR territory language data via Babel 2.18.0",
+    "Natural Earth low-resolution country boundaries (public domain)",
+    "CountryInfo approximate territory coordinates"
+  ],
+  "notes": "Dictionary includes inflections, names and spelling/pronunciation records; not every word has an offline definition. Number reference entries are computed from integers, not standalone articles.",
+  "language_geography": {
+    "mappedLanguageRecords": 697,
+    "territories": 257,
+    "languageTerritoryPairs": 1487
+  },
+  "interfaceLanguages": [
+    "en",
+    "es",
+    "fr",
+    "de",
+    "zh-CN",
+    "ja"
+  ]
+}
